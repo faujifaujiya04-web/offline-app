@@ -1,0 +1,463 @@
+# SecurePay Super App — Complete Implementation Plan
+
+## Overview
+
+Rebuild the existing skeleton project into a **fully-functional, offline-capable payment super app** with a futuristic anti-gravity UI. The app will be a **Python FastAPI monolith** serving both the REST API and a responsive PWA frontend via Jinja2 templates + vanilla JS/CSS. This approach eliminates the need for a separate React build pipeline and keeps everything deployable as a single service on Render.
+
+## Current State Assessment
+
+The existing codebase has:
+- **Backend**: Stub FastAPI endpoints (no DB integration, no auth validation, hardcoded responses)
+- **Frontend**: Empty JSX placeholders (not wired, no build system, no styles)
+- **Database**: SQLAlchemy setup but only 2 bare models (User, Transaction)
+- **No working features** — everything returns mock data
+
+**Decision**: Complete rewrite of backend + new HTML/CSS/JS frontend (no React/JSX — pure PWA approach for offline capability and simplicity).
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────┐
+│                  FastAPI Server                  │
+│  ┌───────────┐  ┌──────────┐  ┌──────────────┐  │
+│  │  REST API  │  │ Jinja2   │  │ Static Files │  │
+│  │  /api/v1/* │  │ Templates│  │ /static/*    │  │
+│  └───────────┘  └──────────┘  └──────────────┘  │
+│  ┌───────────┐  ┌──────────┐  ┌──────────────┐  │
+│  │ SQLAlchemy│  │  Auth    │  │ Background   │  │
+│  │ + SQLite  │  │  JWT+PIN │  │ Tasks        │  │
+│  └───────────┘  └──────────┘  └──────────────┘  │
+└─────────────────────────────────────────────────┘
+         ↕                    ↕
+┌─────────────────┐  ┌────────────────────┐
+│  PWA Frontend   │  │  Service Worker    │
+│  (HTML/CSS/JS)  │  │  (Offline Cache)   │
+│  IndexedDB      │  │  Background Sync   │
+└─────────────────┘  └────────────────────┘
+```
+
+**Tech Stack**:
+- **Backend**: FastAPI + SQLAlchemy + SQLite (dev) / PostgreSQL (prod)
+- **Frontend**: Jinja2 templates + Vanilla CSS + Vanilla JS (PWA)
+- **Offline**: Service Worker + IndexedDB + Background Sync API
+- **Auth**: JWT tokens + PIN lock + simulated biometric
+- **QR**: `qrcode` library (generate) + `html5-qrcode` JS library (scan)
+- **Deploy**: Render (single web service)
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **Single-service architecture**: The entire app (API + frontend) runs as one FastAPI service. This simplifies deployment but means the frontend is server-rendered HTML, not a SPA. All interactivity uses vanilla JS with `fetch()` to the API. Is this acceptable?
+
+> [!IMPORTANT]
+> **SQLite for demo**: For hackathon/demo purposes, SQLite is used (zero config, works offline). PostgreSQL support is pre-wired via the `.env` `DATABASE_URL` for production on Render. Confirm this is fine.
+
+> [!WARNING]
+> **Simulated features**: NFC tap-to-pay, biometric login, and bank transfers will be **simulated with realistic UI** (NFC uses Web NFC API where available, biometrics use Web Authentication API, bank transfers show mock processing). Real payment gateway integration is not included.
+
+---
+
+## Proposed Changes
+
+### 1. Project Restructure
+
+#### [MODIFY] Root structure
+```
+offline-app/
+├── app/
+│   ├── __init__.py
+│   ├── main.py              # FastAPI app entry point
+│   ├── config.py             # Settings & env vars
+│   ├── database.py           # SQLAlchemy engine + session
+│   ├── models/               # All DB models
+│   │   ├── __init__.py
+│   │   ├── user.py
+│   │   ├── transaction.py
+│   │   ├── wallet.py
+│   │   ├── merchant.py
+│   │   ├── reward.py
+│   │   ├── notification.py
+│   │   └── offline_token.py
+│   ├── routers/              # API route modules
+│   │   ├── __init__.py
+│   │   ├── auth.py
+│   │   ├── wallet.py
+│   │   ├── payments.py
+│   │   ├── offline.py
+│   │   ├── qr.py
+│   │   ├── merchant.py
+│   │   ├── rewards.py
+│   │   ├── bills.py
+│   │   ├── analytics.py
+│   │   ├── admin.py
+│   │   ├── notifications.py
+│   │   └── support.py
+│   ├── services/             # Business logic layer
+│   │   ├── auth_service.py
+│   │   ├── payment_service.py
+│   │   ├── fraud_service.py
+│   │   ├── offline_service.py
+│   │   ├── reward_service.py
+│   │   └── notification_service.py
+│   ├── schemas/              # Pydantic models
+│   │   ├── auth.py
+│   │   ├── payment.py
+│   │   ├── wallet.py
+│   │   └── merchant.py
+│   └── utils/
+│       ├── security.py       # Hashing, encryption
+│       ├── dependencies.py   # FastAPI deps (get_db, get_user)
+│       └── helpers.py
+├── static/                   # CSS, JS, images
+│   ├── css/
+│   │   └── app.css           # Complete design system
+│   ├── js/
+│   │   ├── app.js            # Main app logic + SPA router
+│   │   ├── api.js            # API client wrapper
+│   │   ├── offline.js        # IndexedDB + sync engine
+│   │   ├── qr.js             # QR scan/generate
+│   │   ├── games.js          # Spin wheel, scratch cards
+│   │   ├── charts.js         # Analytics charts
+│   │   └── animations.js     # Floating/glow effects
+│   ├── sw.js                 # Service Worker
+│   ├── manifest.json         # PWA manifest
+│   └── icons/                # App icons
+├── templates/                # Jinja2 HTML templates
+│   ├── base.html             # Master layout
+│   ├── index.html            # Landing/home
+│   ├── login.html            # Auth pages
+│   ├── dashboard.html        # Main user dashboard
+│   ├── send.html             # Send money
+│   ├── receive.html          # Receive money
+│   ├── qr.html               # QR scan/generate
+│   ├── wallet.html           # Wallet management
+│   ├── bills.html            # Bill payments
+│   ├── rewards.html          # Games & rewards
+│   ├── analytics.html        # Spending insights
+│   ├── merchant.html         # Merchant dashboard
+│   ├── admin.html            # Admin panel
+│   ├── settings.html         # App settings
+│   └── support.html          # Chat support
+├── requirements.txt
+├── render.yaml
+├── .env
+└── README.md
+```
+
+The old `backend/` and `frontend/` directories will be replaced by this cleaner structure.
+
+---
+
+### 2. Backend — Database Models
+
+#### [NEW] `app/models/user.py`
+- `User`: id, username, email, phone, password_hash, pin_hash, balance, currency, language, role (user/merchant/admin), is_active, avatar, created_at
+- `UserSession`: id, user_id, token, device_info, is_active, created_at, expires_at
+
+#### [NEW] `app/models/wallet.py`
+- `Wallet`: id, user_id, balance, currency, is_frozen, created_at
+- `BankAccount`: id, user_id, bank_name, account_number (encrypted), ifsc, is_verified
+- `Card`: id, user_id, card_type, last_four, expiry, is_active
+
+#### [NEW] `app/models/transaction.py`
+- `Transaction`: id, sender_id, receiver_id, amount, currency, type (send/receive/bill/recharge/merchant), status, reference_id, metadata_json, created_at
+- `OfflineToken`: id, creator_id, amount, token_hash, signature, is_redeemed, created_at, redeemed_at, redeemed_by
+
+#### [NEW] `app/models/merchant.py`
+- `Merchant`: id, user_id, business_name, business_type, qr_code_data, is_verified
+- `Invoice`: id, merchant_id, customer_id, amount, items_json, status, due_date
+- `Subscription`: id, merchant_id, customer_id, amount, interval, next_billing, is_active
+
+#### [NEW] `app/models/reward.py`
+- `Reward`: id, user_id, type (spin/scratch/cashback/referral/streak/achievement), amount, coins, description, created_at
+- `Achievement`: id, user_id, badge_name, badge_icon, unlocked_at
+- `Referral`: id, referrer_id, referee_id, bonus_amount, status
+- `DailyLogin`: id, user_id, streak_count, last_login, total_coins_earned
+- `LeaderboardEntry`: id, user_id, score, period (daily/weekly/monthly)
+
+#### [NEW] `app/models/notification.py`
+- `Notification`: id, user_id, title, message, type, is_read, created_at
+
+---
+
+### 3. Backend — API Routers (15 modules)
+
+#### [NEW] `app/routers/auth.py`
+- `POST /api/v1/auth/register` — Create account with password hashing
+- `POST /api/v1/auth/login` — JWT token login
+- `POST /api/v1/auth/verify-pin` — PIN verification
+- `POST /api/v1/auth/verify-otp` — Simulated OTP (returns code in response for demo)
+- `POST /api/v1/auth/biometric` — Web Authentication API hook
+- `POST /api/v1/auth/refresh` — Token refresh
+- `GET /api/v1/auth/me` — Current user profile
+
+#### [NEW] `app/routers/wallet.py`
+- `GET /api/v1/wallet/balance` — Real-time balance
+- `POST /api/v1/wallet/add-money` — Add funds
+- `GET /api/v1/wallet/cards` — List linked cards
+- `POST /api/v1/wallet/link-card` — Add card
+- `POST /api/v1/wallet/link-bank` — Add bank account
+- `GET /api/v1/wallet/currencies` — Supported currencies
+
+#### [NEW] `app/routers/payments.py`
+- `POST /api/v1/payments/send` — Send money (P2P)
+- `POST /api/v1/payments/request` — Request money
+- `POST /api/v1/payments/bank-transfer` — Bank transfer (simulated)
+- `POST /api/v1/payments/card-pay` — Card payment
+- `POST /api/v1/payments/nfc` — NFC tap-to-pay (simulated)
+- `POST /api/v1/payments/merchant` — Pay merchant via QR
+- `GET /api/v1/payments/history` — Transaction history with filters
+
+#### [NEW] `app/routers/offline.py`
+- `POST /api/v1/offline/create-token` — Create signed offline payment token
+- `POST /api/v1/offline/redeem-token` — Redeem received token
+- `POST /api/v1/offline/sync` — Sync queued offline transactions
+- `GET /api/v1/offline/pending` — List pending offline transactions
+
+#### [NEW] `app/routers/qr.py`
+- `GET /api/v1/qr/generate/{user_id}` — Generate payment QR (returns base64 image)
+- `POST /api/v1/qr/verify` — Verify scanned QR data
+- `GET /api/v1/qr/merchant/{merchant_id}` — Merchant QR with amount
+
+#### [NEW] `app/routers/bills.py`
+- `POST /api/v1/bills/pay` — Pay utility bill
+- `POST /api/v1/bills/recharge` — Mobile recharge
+- `POST /api/v1/bills/subscription` — Subscription payment
+- `GET /api/v1/bills/providers` — List bill providers
+
+#### [NEW] `app/routers/rewards.py`
+- `POST /api/v1/rewards/spin` — Spin wheel (random prize logic)
+- `POST /api/v1/rewards/scratch` — Scratch card reveal
+- `POST /api/v1/rewards/daily-login` — Claim daily login reward
+- `GET /api/v1/rewards/achievements` — User achievements
+- `GET /api/v1/rewards/leaderboard` — Top users
+- `POST /api/v1/rewards/referral` — Apply referral code
+- `GET /api/v1/rewards/coins` — Coin balance
+- `POST /api/v1/rewards/redeem-gift-card` — Gift card redemption
+
+#### [NEW] `app/routers/analytics.py`
+- `GET /api/v1/analytics/spending` — Spending breakdown by category
+- `GET /api/v1/analytics/monthly` — Monthly income/expense summary
+- `GET /api/v1/analytics/insights` — AI-generated spending insights
+
+#### [NEW] `app/routers/merchant.py`
+- `GET /api/v1/merchant/dashboard` — Sales overview
+- `GET /api/v1/merchant/transactions` — Merchant transaction list
+- `POST /api/v1/merchant/invoice` — Create invoice
+- `GET /api/v1/merchant/invoices` — List invoices
+- `GET /api/v1/merchant/analytics` — Business analytics
+
+#### [NEW] `app/routers/admin.py`
+- `GET /api/v1/admin/users` — All users
+- `GET /api/v1/admin/transactions` — All transactions
+- `GET /api/v1/admin/fraud-alerts` — Flagged transactions
+- `POST /api/v1/admin/freeze-user` — Freeze account
+- `GET /api/v1/admin/stats` — Platform statistics
+
+#### [NEW] `app/routers/notifications.py`
+- `GET /api/v1/notifications` — User notifications
+- `POST /api/v1/notifications/read/{id}` — Mark as read
+
+#### [NEW] `app/routers/support.py`
+- `POST /api/v1/support/message` — Send support message
+- `GET /api/v1/support/messages` — Chat history (simulated bot responses)
+
+---
+
+### 4. Backend — Services Layer
+
+#### [NEW] `app/services/fraud_service.py`
+- Rule-based fraud detection:
+  - Flag transactions > ₹100,000
+  - Flag rapid successive transactions (>5 in 1 minute)
+  - Flag new account large transfers
+  - Risk scoring: low/medium/high/critical
+- Returns risk assessment with each transaction
+
+#### [NEW] `app/services/offline_service.py`
+- Token creation: HMAC-signed JSON token with amount, sender, timestamp, expiry
+- Token verification: Signature check + expiry check + double-spend prevention
+- Sync engine: Process queued tokens when back online
+
+#### [NEW] `app/services/reward_service.py`
+- Spin wheel: Weighted random prizes (10% big win, 30% medium, 40% small, 20% nothing)
+- Scratch card: Random reveal with prize tiers
+- Streak calculator: Consecutive daily logins → bonus multiplier
+- Achievement checker: Unlock badges based on milestones
+- Leaderboard: Score based on transaction volume + streak + achievements
+
+---
+
+### 5. Frontend — Futuristic Anti-Gravity UI
+
+#### [NEW] `static/css/app.css` (Complete Design System)
+
+**Color Palette**:
+- Background: Deep space black `#0a0a1a` with subtle purple nebula gradient
+- Primary: Electric cyan `#00f5ff`
+- Secondary: Neon purple `#b44aff`
+- Accent: Hot pink `#ff2d95`
+- Success: Plasma green `#00ff88`
+- Cards: `rgba(255,255,255,0.05)` with `backdrop-filter: blur(20px)`
+
+**Key CSS Features**:
+- **Glassmorphism cards**: Semi-transparent with blur, neon borders
+- **Floating animations**: `@keyframes float` — gentle up/down bobbing on cards
+- **Neon glow**: `text-shadow` and `box-shadow` with multiple colored layers
+- **Particle background**: CSS pseudo-elements for floating orbs
+- **Anti-gravity feel**: Cards with subtle `transform: perspective(1000px) rotateX(2deg)`
+- **Smooth page transitions**: `@keyframes slideUp, fadeIn, scaleIn`
+- **Mobile-first**: `max-width: 480px` centered container, bottom tab nav
+- **Custom scrollbar**: Thin neon-themed scrollbar
+- **Micro-animations**: Button ripple, hover lift, card entrance stagger
+
+**Typography**: Google Fonts — `Space Grotesk` (headings) + `Inter` (body)
+
+#### [NEW] `static/js/app.js` — SPA Router & Core Logic
+- Hash-based SPA router (`#/home`, `#/send`, `#/qr`, etc.)
+- Page rendering with smooth transitions
+- Auth state management (localStorage JWT)
+- Bottom navigation bar management
+- Theme/language switching
+
+#### [NEW] `static/js/api.js` — API Client
+- Fetch wrapper with JWT auth headers
+- Offline detection + queue to IndexedDB
+- Response error handling
+
+#### [NEW] `static/js/offline.js` — Offline Engine
+- IndexedDB wrapper for storing transactions, user data, tokens
+- Service Worker registration
+- Background sync when connection restores
+- Offline payment token create/redeem
+
+#### [NEW] `static/js/qr.js` — QR System
+- QR generation using inline Canvas rendering
+- Camera-based QR scanning using `html5-qrcode` library
+- Payment flow after QR decode
+
+#### [NEW] `static/js/games.js` — Gamification
+- **Spin Wheel**: Canvas-drawn wheel with physics-based spin animation
+- **Scratch Card**: Canvas overlay with touch/mouse scratch reveal
+- **Coin animations**: CSS coin fall + collection effect
+- **Achievement popups**: Animated badge unlock toasts
+
+#### [NEW] `static/js/charts.js` — Analytics
+- Pure CSS/Canvas bar charts and donut charts
+- Animated chart entrance
+- Monthly spending visualization
+
+#### [NEW] `static/sw.js` — Service Worker
+- Cache static assets (app shell)
+- Cache API responses
+- Serve from cache when offline
+- Background sync for queued transactions
+
+#### [NEW] `static/manifest.json` — PWA Manifest
+- App name, icons, theme color, standalone display mode
+
+---
+
+### 6. Frontend — Pages (Jinja2 Templates)
+
+All pages share `base.html` with:
+- Meta tags, PWA manifest link
+- Google Fonts import
+- CSS/JS includes
+- Bottom tab navigation (Home, Pay, QR, Rewards, More)
+- Notification bell with badge count
+
+#### Key Pages:
+
+| Page | Features |
+|------|----------|
+| **Login/Register** | Floating card, neon input fields, PIN setup, simulated biometric button |
+| **Home Dashboard** | Balance card (glassmorphism, floating), quick actions grid (Send, Receive, QR, Bills, Recharge), recent transactions, rewards banner |
+| **Send Money** | Contact search, amount input with currency selector, payment method toggle, review & confirm with animation |
+| **Receive Money** | Personal QR code display, share link, request money form |
+| **QR Scanner** | Full-screen camera view, scan overlay with neon corners, result processing |
+| **Wallet** | Balance card, linked cards/banks list, add money, currency conversion |
+| **Bills & Recharge** | Provider grid (electricity, water, gas, internet), mobile recharge form |
+| **Rewards Hub** | Spin wheel, scratch cards, daily check-in, achievements gallery, leaderboard, coins balance |
+| **Analytics** | Spending donut chart, monthly bar chart, category breakdown, AI insights cards |
+| **Transaction History** | Filterable list with status badges, date grouping, search |
+| **Merchant Dashboard** | Sales stats, transaction list, invoice creator, QR display, business analytics |
+| **Admin Panel** | User management table, transaction monitor, fraud alerts, platform stats |
+| **Settings** | Profile edit, PIN change, language selector (EN/HI/ES), currency selector, notification prefs |
+| **Support Chat** | Chat bubble UI, simulated bot responses, FAQ accordion |
+
+---
+
+### 7. Security Implementation
+
+- **Password hashing**: bcrypt via `passlib`
+- **JWT tokens**: `python-jose` with 1-hour expiry + refresh
+- **PIN lock**: bcrypt-hashed 4-digit PIN, required for transactions
+- **Offline token signing**: HMAC-SHA256 with server secret
+- **Input validation**: Pydantic schemas on all endpoints
+- **CORS**: Configured for same-origin in production
+- **Rate limiting**: Simple in-memory rate limiter on auth endpoints
+
+---
+
+### 8. Deployment
+
+#### [MODIFY] `render.yaml`
+```yaml
+services:
+  - type: web
+    name: securepay-super-app
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: securepay-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+
+databases:
+  - name: securepay-db
+    plan: free
+```
+
+#### [MODIFY] `requirements.txt`
+Add: `httpx`, `aiofiles`, `jinja2`, `itsdangerous`
+
+---
+
+## Open Questions
+
+> [!NOTE]
+> **Multi-language**: I'll implement EN + Hindi (HI) + Spanish (ES) with a simple JSON-based i18n system in JS. The UI text switches dynamically. Is this sufficient, or do you need more languages?
+
+> [!NOTE]
+> **Demo data**: On first launch, should I seed the database with demo users, transactions, and merchants so the app looks populated? (Recommended for presentation purposes)
+
+---
+
+## Verification Plan
+
+### Automated Tests
+1. Start the server with `uvicorn app.main:app`
+2. Test all API endpoints via browser at `/docs` (FastAPI Swagger UI)
+3. Verify PWA install prompt works in Chrome
+4. Test offline mode: disconnect network → make payment → reconnect → verify sync
+
+### Browser Verification
+1. Open the app in a browser and walk through every page
+2. Verify glassmorphism, animations, and floating effects render correctly
+3. Test QR generation and scanning with phone camera
+4. Test spin wheel and scratch card interactions
+5. Verify responsive layout on mobile viewport (375px)
+6. Test offline capability by toggling network in DevTools
+
+### Manual Verification
+- Deploy to Render and verify production build works
+- Test PWA installation on Android Chrome

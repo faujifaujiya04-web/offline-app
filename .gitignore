@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+.venv/
+venv/
+securepay.db
+*.sqlite3
+*.db
+.idea/
+.vscode/
+*.egg-info/
+dist/
+build/
+*.log

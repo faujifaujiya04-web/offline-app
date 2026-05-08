@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>SecurePay — Next-Gen Payment Super App</title>
+<meta name="description" content="Offline-capable payment super app with QR payments, rewards, games, and enterprise features">
+<meta name="theme-color" content="#05051a">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<div class="offline-banner" id="offline-banner">⚡ You are offline — payments will sync when connected</div>
+
+<div class="app-container">
+<!-- HEADER -->
+<div class="app-header hidden" id="app-header">
+  <div class="logo">💎 SecurePay</div>
+  <div class="header-actions">
+    <button onclick="navigate('notifications')" title="Notifications">🔔<span class="notif-badge" id="notif-count" style="display:none">0</span></button>
+    <button onclick="navigate('settings')" title="Settings">⚙️</button>
+  </div>
+</div>
+
+<!-- ===== LOGIN ===== -->
+<div class="page" id="page-login">
+  <div class="landing">
+    <div class="landing-logo float">💎 SecurePay</div>
+    <p class="landing-sub">The future of payments — send, receive, scan & earn, even offline.</p>
+    <div class="glass" style="width:100%;max-width:360px;padding:28px" id="login-form">
+      <h3 style="text-align:center;margin-bottom:20px">Sign In</h3>
+      <div class="input-group"><label>Email</label><input class="input-field" id="login-email" type="email" placeholder="demo@example.com" value="rahul@demo.com"></div>
+      <div class="input-group"><label>Password</label><input class="input-field" id="login-password" type="password" placeholder="••••••" value="demo123"></div>
+      <button class="btn btn-primary btn-full" onclick="handleLogin()">🔐 Sign In</button>
+      <p style="text-align:center;margin-top:16px;font-size:.82rem;color:var(--text2)">No account? <a href="#" onclick="document.getElementById('login-form').style.display='none';document.getElementById('reg-form').style.display='block'">Register</a></p>
+    </div>
+    <div class="glass" style="width:100%;max-width:360px;padding:28px;display:none" id="reg-form">
+      <h3 style="text-align:center;margin-bottom:20px">Create Account</h3>
+      <div class="input-group"><label>Username</label><input class="input-field" id="reg-username" placeholder="johndoe"></div>
+      <div class="input-group"><label>Email</label><input class="input-field" id="reg-email" type="email" placeholder="you@email.com"></div>
+      <div class="input-group"><label>Password</label><input class="input-field" id="reg-password" type="password" placeholder="••••••"></div>
+      <div class="input-group"><label>Referral Code (optional)</label><input class="input-field" id="reg-referral" placeholder="SPXXXX"></div>
+      <button class="btn btn-primary btn-full" onclick="handleRegister()">🚀 Create Account</button>
+      <p style="text-align:center;margin-top:16px;font-size:.82rem;color:var(--text2)"><a href="#" onclick="document.getElementById('reg-form').style.display='none';document.getElementById('login-form').style.display='block'">Back to login</a></p>
+    </div>
+    <p style="margin-top:14px;font-size:.7rem;color:var(--text2)">Demo: rahul@demo.com / demo123 &nbsp;|&nbsp; Admin: admin@securepay.com / demo123</p>
+  </div>
+</div>
+
+<!-- ===== HOME ===== -->
+<div class="page" id="page-home">
+  <div style="padding:8px 20px"><p id="home-greeting" style="font-size:.9rem;color:var(--text2)">Hello! 👋</p></div>
+  <div class="balance-card float">
+    <div class="balance-label">Total Balance</div>
+    <div class="balance-amount" id="home-balance">₹0</div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap">
+      <div class="balance-coins">🪙 <span id="home-coins">0 coins</span></div>
+      <div class="balance-coins" style="background:rgba(255,45,149,0.12);border-color:rgba(255,45,149,0.25);color:var(--pink)">🔥 <span id="home-streak">0 day streak</span></div>
+    </div>
+  </div>
+  <div class="quick-actions">
+    <div class="action-btn" onclick="navigate('send')"><div class="icon">💸</div><span>Send</span></div>
+    <div class="action-btn" onclick="navigate('receive')"><div class="icon">📥</div><span>Receive</span></div>
+    <div class="action-btn" onclick="navigate('qr')"><div class="icon">📱</div><span>Scan QR</span></div>
+    <div class="action-btn" onclick="navigate('wallet')"><div class="icon">👛</div><span>Wallet</span></div>
+    <div class="action-btn" onclick="navigate('bills')"><div class="icon">📋</div><span>Bills</span></div>
+    <div class="action-btn" onclick="navigate('rewards')"><div class="icon">🎮</div><span>Rewards</span></div>
+    <div class="action-btn" onclick="navigate('analytics')"><div class="icon">📊</div><span>Analytics</span></div>
+    <div class="action-btn" onclick="navigate('offline')"><div class="icon">📡</div><span>Offline</span></div>
+    <div class="action-btn" onclick="navigate('voice')"><div class="icon">🎙️</div><span>Voice Pay</span></div>
+    <div class="action-btn" onclick="navigate('budget')"><div class="icon">💰</div><span>Budget</span></div>
+    <div class="action-btn" onclick="navigate('emergency')"><div class="icon">🚨</div><span>Emergency</span></div>
+    <div class="action-btn" onclick="navigate('biometric')"><div class="icon">🔐</div><span>Security</span></div>
+  </div>
+  <!-- Promo Banner -->
+  <div class="section">
+    <div class="glass float-delay" style="background:linear-gradient(135deg,rgba(180,74,255,0.15),rgba(0,245,255,0.1));text-align:center;padding:20px">
+      <div style="font-size:1.5rem;margin-bottom:6px">🎁</div>
+      <div style="font-weight:600;margin-bottom:4px">Spin & Win up to ₹100!</div>
+      <div style="font-size:.78rem;color:var(--text2)">Play daily games and earn cashback + coins</div>
+      <button class="btn btn-primary" onclick="navigate('rewards')" style="margin-top:14px;padding:10px 24px;font-size:.85rem">Play Now →</button>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-header"><h3 class="section-title">Recent Transactions</h3><a class="section-link" onclick="navigate('history')">See All →</a></div>
+    <div class="tx-list" id="home-tx-list"><div class="loader"></div></div>
+  </div>
+</div>
+
+<!-- ===== SEND ===== -->
+<div class="page" id="page-send">
+  <div class="section">
+    <h2 style="margin-bottom:20px">💸 Send Money</h2>
+    <div class="glass" style="padding:24px">
+      <div class="input-group"><label>Recipient Username</label><input class="input-field" id="send-to" placeholder="username"></div>
+      <div class="input-group"><label>Amount (₹)</label><input class="input-field" id="send-amount" type="number" placeholder="0.00"></div>
+      <div class="input-group"><label>Description</label><input class="input-field" id="send-desc" placeholder="Optional note"></div>
+      <button class="btn btn-primary btn-full" onclick="handleSend()">Send Money →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RECEIVE ===== -->
+<div class="page" id="page-receive">
+  <div class="section">
+    <h2 style="margin-bottom:20px">📥 Receive Money</h2>
+    <div class="qr-display"><div class="glass" style="padding:24px;text-align:center">
+      <p style="margin-bottom:12px;color:var(--text2)">Your Payment QR Code</p>
+      <img id="my-qr-img" style="width:200px;height:200px;border-radius:16px;border:3px solid var(--cyan);box-shadow:var(--glow-cyan)" alt="QR">
+      <p style="margin-top:12px;font-size:.82rem;color:var(--text2)">Share this QR to receive payments</p>
+    </div></div>
+    <div class="glass" style="padding:20px;margin-top:16px">
+      <h4 style="margin-bottom:12px">Request Amount</h4>
+      <div class="input-group"><input class="input-field" id="receive-amount" type="number" placeholder="Enter amount"></div>
+      <button class="btn btn-primary btn-full" onclick="generateAmountQR()">Generate QR with Amount</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== QR ===== -->
+<div class="page" id="page-qr">
+  <div class="section">
+    <h2 style="margin-bottom:20px">📱 QR Payments</h2>
+    <div class="glass" style="padding:24px;text-align:center">
+      <div style="font-size:3rem;margin-bottom:16px">📷</div>
+      <p style="color:var(--text2);margin-bottom:16px">Scan or Show QR for instant payments</p>
+      <button class="btn btn-primary" onclick="navigate('receive')" style="margin:8px">Show My QR</button>
+      <p style="margin-top:16px;font-size:.75rem;color:var(--text2)">Camera QR scanning requires HTTPS</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== WALLET ===== -->
+<div class="page" id="page-wallet">
+  <div class="section">
+    <h2 style="margin-bottom:20px">👛 Wallet</h2>
+    <div class="balance-card"><div class="balance-label">Wallet Balance</div><div class="balance-amount" id="wallet-balance">₹0</div></div>
+    <div class="glass" style="padding:20px;margin-top:16px">
+      <h4 style="margin-bottom:12px">💰 Add Money</h4>
+      <div class="input-group"><input class="input-field" id="add-amount" type="number" placeholder="Enter amount"></div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+        <button class="btn btn-secondary" onclick="document.getElementById('add-amount').value='500'" style="padding:8px 16px;font-size:.8rem">₹500</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('add-amount').value='1000'" style="padding:8px 16px;font-size:.8rem">₹1,000</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('add-amount').value='5000'" style="padding:8px 16px;font-size:.8rem">₹5,000</button>
+      </div>
+      <button class="btn btn-success btn-full" onclick="handleAddMoney()">+ Add to Wallet</button>
+    </div>
+    <h4 style="margin-top:20px;margin-bottom:12px">💳 Linked Cards</h4>
+    <div id="wallet-cards"><div class="loader"></div></div>
+    <button class="btn btn-secondary btn-full" onclick="linkNewCard()" style="margin-top:12px">+ Link New Card</button>
+  </div>
+</div>
+
+<!-- ===== BILLS ===== -->
+<div class="page" id="page-bills">
+  <div class="section">
+    <h2 style="margin-bottom:16px">📋 Bills & Recharge</h2>
+    <h4 style="margin-bottom:12px">⚡ Bill Payments</h4>
+    <div class="provider-grid" id="bill-providers"></div>
+    <div class="glass" style="padding:20px;margin-top:16px">
+      <div class="input-group"><label>Provider</label><input class="input-field" id="bill-provider-name" placeholder="Provider name"></div>
+      <div class="input-group"><label>Account No.</label><input class="input-field" id="bill-account" placeholder="Account number"></div>
+      <div class="input-group"><label>Amount</label><input class="input-field" id="bill-amount" type="number" placeholder="0.00"></div>
+      <button class="btn btn-primary btn-full" onclick="handlePayBill()">Pay Bill</button>
+    </div>
+    <h4 style="margin-top:24px;margin-bottom:12px">📱 Mobile Recharge</h4>
+    <div class="provider-grid" id="recharge-providers"></div>
+    <div class="glass" style="padding:20px;margin-top:16px">
+      <div class="input-group"><label>Provider</label><input class="input-field" id="recharge-provider-name" placeholder="Provider"></div>
+      <div class="input-group"><label>Phone</label><input class="input-field" id="recharge-phone" placeholder="9876543210"></div>
+      <div class="input-group"><label>Plan Amount</label><input class="input-field" id="recharge-plan" type="number" placeholder="299"></div>
+      <button class="btn btn-primary btn-full" onclick="handleRecharge()">Recharge</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== REWARDS ===== -->
+<div class="page" id="page-rewards">
+  <div class="section">
+    <h2 style="margin-bottom:16px">🎮 Rewards Hub</h2>
+    <div class="stats-grid" style="padding:0;margin-bottom:16px">
+      <div class="stat-card"><div class="stat-label">Coins</div><div class="stat-value neon-cyan" id="reward-coins">0</div></div>
+      <div class="stat-card"><div class="stat-label">Streak</div><div class="stat-value neon-pink" id="reward-streak">0 days</div></div>
+    </div>
+    <!-- Daily Login Streak -->
+    <div class="glass" style="padding:20px;text-align:center;margin-bottom:16px">
+      <h4 style="margin-bottom:8px">📅 Daily Login</h4>
+      <div class="streak-bar" id="streak-bar"></div>
+      <button class="btn btn-success" onclick="claimDailyLogin()" style="padding:10px 24px;font-size:.85rem">Claim Today's Reward</button>
+    </div>
+    <!-- Spin Wheel -->
+    <div class="glass" style="padding:20px;text-align:center">
+      <h3 style="margin-bottom:8px">🎡 Spin & Win</h3>
+      <p style="font-size:.78rem;color:var(--text2);margin-bottom:8px">Win cashback up to ₹100!</p>
+      <div class="wheel-container"><div class="wheel-pointer"></div><canvas id="spin-canvas" width="260" height="260" class="wheel-canvas"></canvas><div class="wheel-center" onclick="spinWheel()">▶</div></div>
+    </div>
+    <!-- Scratch Card -->
+    <div class="glass" style="padding:20px;text-align:center;margin-top:16px">
+      <h3 style="margin-bottom:8px">🎴 Scratch Card</h3>
+      <div class="scratch-card" onclick="scratchCard()"><div class="scratch-prize" id="scratch-prize">🎊 Tap to Scratch!</div></div>
+    </div>
+    <!-- Mini Games -->
+    <h3 style="margin-top:20px;margin-bottom:12px">🎲 Mini Games</h3>
+    <div class="game-grid">
+      <div class="game-card" onclick="playTreasureHunt()"><div class="game-icon">🏴‍☠️</div><div class="game-name">Treasure Hunt</div><div class="game-desc">Find hidden cashback</div></div>
+      <div class="game-card" onclick="playLuckyDraw()"><div class="game-icon">🎰</div><div class="game-name">Lucky Draw</div><div class="game-desc">Weekly prizes</div></div>
+      <div class="game-card" onclick="playCoinFlip()"><div class="game-icon">🪙</div><div class="game-name">Coin Flip</div><div class="game-desc">Double or nothing</div></div>
+      <div class="game-card" onclick="playQuiz()"><div class="game-icon">🧠</div><div class="game-name">Quiz Challenge</div><div class="game-desc">Earn bonus coins</div></div>
+    </div>
+    <!-- Gift Card -->
+    <h3 style="margin-top:20px;margin-bottom:12px">🎁 Gift Card</h3>
+    <div class="glass" style="padding:20px">
+      <div class="gift-input"><input class="input-field" id="gift-code" placeholder="Enter gift card code"><button class="btn btn-primary" onclick="redeemGift()">Redeem</button></div>
+      <p style="font-size:.72rem;color:var(--text2);margin-top:8px">Try: GIFT100, GIFT500, WELCOME50</p>
+    </div>
+    <!-- Referral -->
+    <h3 style="margin-top:20px;margin-bottom:12px">👥 Refer & Earn</h3>
+    <div class="glass" style="padding:20px;text-align:center">
+      <p style="font-size:.85rem;margin-bottom:8px">Your Referral Code</p>
+      <div id="my-referral-code" style="font-family:'Space Grotesk';font-size:1.5rem;font-weight:700;color:var(--cyan);letter-spacing:3px;margin:10px 0">---</div>
+      <p style="font-size:.75rem;color:var(--text2)">Earn ₹50 + 100 coins per referral!</p>
+    </div>
+    <!-- Achievements -->
+    <h3 style="margin-top:20px;margin-bottom:12px">🏆 Achievements</h3>
+    <div class="badge-grid" id="achievements-grid"></div>
+    <!-- Leaderboard -->
+    <h3 style="margin-top:20px;margin-bottom:12px">🏅 Leaderboard</h3>
+    <div id="leaderboard-list"></div>
+  </div>
+</div>
+
+<!-- ===== ANALYTICS ===== -->
+<div class="page" id="page-analytics">
+  <div class="section">
+    <h2 style="margin-bottom:16px">📊 Smart Analytics</h2>
+    <div class="glass" style="padding:20px;text-align:center"><div class="balance-label">30-Day Spending</div><div class="balance-amount" id="analytics-total">₹0</div></div>
+    <h4 style="margin-top:20px;margin-bottom:12px">📈 Monthly Trend</h4>
+    <div class="chart-container"><div class="bar-chart" id="monthly-chart"><div class="loader"></div></div></div>
+    <h4 style="margin-top:20px;margin-bottom:12px">📂 By Category</h4>
+    <div id="analytics-categories"></div>
+    <h4 style="margin-top:20px;margin-bottom:12px">💡 AI Insights</h4>
+    <div id="insights-list"></div>
+  </div>
+</div>
+
+<!-- ===== HISTORY ===== -->
+<div class="page" id="page-history">
+  <div class="section">
+    <h2 style="margin-bottom:16px">📜 Transaction History</h2>
+    <div class="tx-list" id="history-list"><div class="loader"></div></div>
+  </div>
+</div>
+
+<!-- ===== OFFLINE ===== -->
+<div class="page" id="page-offline">
+  <div class="section">
+    <h2 style="margin-bottom:16px">📡 Offline Payments</h2>
+    <div class="glass" style="padding:24px">
+      <p style="color:var(--text2);margin-bottom:16px">Create a secure offline token to send money without internet. The token can be shared via QR code and redeemed later.</p>
+      <div class="input-group"><label>Amount (₹)</label><input class="input-field" id="offline-amount" type="number" placeholder="500"></div>
+      <button class="btn btn-primary btn-full" onclick="createOfflineToken()">🔐 Create Offline Token</button>
+      <div id="offline-result"></div>
+    </div>
+    <h4 style="margin-top:20px;margin-bottom:12px">Pending Tokens</h4>
+    <div id="pending-tokens"><div class="loader"></div></div>
+  </div>
+</div>
+
+<!-- ===== NOTIFICATIONS ===== -->
+<div class="page" id="page-notifications">
+  <div class="section">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2>🔔 Notifications</h2>
+      <button class="btn btn-secondary" onclick="markAllRead()" style="padding:8px 16px;font-size:.78rem">Mark All Read</button>
+    </div>
+    <div id="notif-list"><div class="loader"></div></div>
+  </div>
+</div>
+
+<!-- ===== MERCHANT ===== -->
+<div class="page" id="page-merchant">
+  <div class="section">
+    <h2 style="margin-bottom:16px">🏪 Merchant Dashboard</h2>
+    <div class="glass" style="padding:20px;text-align:center;margin-bottom:16px"><h3 id="merchant-name">Business</h3></div>
+    <div class="stats-grid" style="padding:0">
+      <div class="stat-card"><div class="stat-label">Total Sales</div><div class="stat-value neon-green" id="merchant-sales">₹0</div></div>
+      <div class="stat-card"><div class="stat-label">Transactions</div><div class="stat-value neon-cyan" id="merchant-txns">0</div></div>
+    </div>
+    <h4 style="margin-top:20px;margin-bottom:12px">📊 Sales Chart</h4>
+    <div class="chart-container"><div class="bar-chart" id="merchant-chart"><div class="loader"></div></div></div>
+    <!-- Invoice -->
+    <h4 style="margin-top:20px;margin-bottom:12px">📄 Create Invoice</h4>
+    <div class="glass" style="padding:20px">
+      <div class="input-group"><label>Customer Name</label><input class="input-field" id="inv-customer" placeholder="Customer name"></div>
+      <div class="input-group"><label>Amount</label><input class="input-field" id="inv-amount" type="number" placeholder="0.00"></div>
+      <div class="input-group"><label>Items</label><input class="input-field" id="inv-items" placeholder="Item 1, Item 2"></div>
+      <button class="btn btn-primary btn-full" onclick="createInvoice()">Create Invoice</button>
+    </div>
+    <h4 style="margin-top:20px;margin-bottom:12px">Recent Invoices</h4>
+    <div id="invoice-list"></div>
+  </div>
+</div>
+
+<!-- ===== ADMIN ===== -->
+<div class="page" id="page-admin">
+  <div class="section">
+    <h2 style="margin-bottom:16px">👑 Admin Dashboard</h2>
+    <div class="stats-grid" style="padding:0">
+      <div class="stat-card"><div class="stat-label">Users</div><div class="stat-value neon-cyan" id="admin-users">0</div></div>
+      <div class="stat-card"><div class="stat-label">Transactions</div><div class="stat-value neon-purple" id="admin-txns">0</div></div>
+      <div class="stat-card"><div class="stat-label">Volume</div><div class="stat-value neon-green" id="admin-volume">₹0</div></div>
+      <div class="stat-card"><div class="stat-label">Fraud Alerts</div><div class="stat-value neon-pink" id="admin-fraud">0</div></div>
+    </div>
+    <h4 style="margin-top:20px;margin-bottom:12px">All Users</h4>
+    <div id="admin-user-list"></div>
+    <h4 style="margin-top:20px;margin-bottom:12px">Fraud Alerts</h4>
+    <div id="admin-fraud-list"></div>
+  </div>
+</div>
+
+<!-- ===== SUPPORT ===== -->
+<div class="page" id="page-support">
+  <div class="section"><h2 style="margin-bottom:8px">💬 Support</h2></div>
+  <div class="chat-container">
+    <div class="chat-messages" id="chat-messages"><div class="chat-msg bot">Hi! How can I help you today? 😊</div></div>
+    <div class="chat-input"><input class="input-field" id="chat-input" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendChat()"><button class="btn btn-primary" onclick="sendChat()">➤</button></div>
+  </div>
+</div>
+
+<!-- ===== BUDGET ===== -->
+<div class="page" id="page-budget">
+  <div class="section">
+    <h2 style="margin-bottom:16px">📊 Smart Budget</h2>
+    <div class="disclaimer">⚠️ Demo Wallet — No real bank accounts connected. All transactions are simulated.</div>
+    <h4 style="margin-top:16px;margin-bottom:12px">Budget Overview</h4>
+    <div class="budget-ring-container" id="budget-rings"></div>
+    <h4 style="margin-top:20px;margin-bottom:12px">Category Limits</h4>
+    <div id="budget-bars"></div>
+    <div class="glass" style="padding:20px;margin-top:16px">
+      <h4 style="margin-bottom:12px">Set Budget</h4>
+      <div class="input-group"><label>Category</label><select class="input-field" id="budget-cat"><option value="food">🍔 Food</option><option value="transport">🚗 Transport</option><option value="shopping">🛍️ Shopping</option><option value="bills">📋 Bills</option><option value="entertainment">🎬 Entertainment</option><option value="total">📊 Total</option></select></div>
+      <div class="input-group"><label>Limit (₹)</label><input class="input-field" id="budget-limit" type="number" placeholder="5000"></div>
+      <button class="btn btn-primary btn-full" onclick="setBudget()">Set Budget</button>
+    </div>
+    <h4 style="margin-top:24px;margin-bottom:12px">🎯 Savings Goals</h4>
+    <div id="goals-list"></div>
+    <div class="glass" style="padding:20px;margin-top:12px">
+      <h4 style="margin-bottom:12px">New Goal</h4>
+      <div class="input-group"><label>Goal Name</label><input class="input-field" id="goal-name" placeholder="e.g. New Phone"></div>
+      <div class="input-group"><label>Target (₹)</label><input class="input-field" id="goal-target" type="number" placeholder="25000"></div>
+      <button class="btn btn-success btn-full" onclick="createGoal()">Create Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== VOICE PAYMENT ===== -->
+<div class="page" id="page-voice">
+  <div class="section">
+    <h2 style="margin-bottom:16px">🎙️ Voice Payment</h2>
+    <div class="glass" style="padding:30px;text-align:center">
+      <p style="color:var(--text2);margin-bottom:20px">Tap the mic and say a command like:<br><em>"Send 500 to priya"</em> or <em>"Pay bill 299"</em></p>
+      <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">🎙️</button>
+      <div class="voice-wave" id="voice-wave" style="display:none"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+      <div class="voice-transcript" id="voice-text">Tap microphone to start</div>
+      <div id="voice-result"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BIOMETRIC ===== -->
+<div class="page" id="page-biometric">
+  <div class="section">
+    <h2 style="margin-bottom:16px">🔐 Security Center</h2>
+    <div class="glass" style="padding:24px;text-align:center;margin-bottom:16px">
+      <h4 style="margin-bottom:12px">Face Unlock</h4>
+      <div class="face-scan-overlay"><div class="face-scan-frame">🧑<div class="face-scan-line"></div></div></div>
+      <button class="btn btn-primary" onclick="simulateFaceUnlock()" style="margin-top:12px">Simulate Face Unlock</button>
+      <p style="font-size:.7rem;color:var(--text2);margin-top:8px">Requires HTTPS in production</p>
+    </div>
+    <div class="glass" style="padding:24px;text-align:center">
+      <h4 style="margin-bottom:16px">PIN Verification</h4>
+      <div class="pin-dots" id="pin-dots"><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div></div>
+      <div class="pin-pad" id="pin-pad"></div>
+      <p style="font-size:.7rem;color:var(--text2);margin-top:8px">Default PIN: 1234</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== EMERGENCY OFFLINE ===== -->
+<div class="page" id="page-emergency">
+  <div class="section">
+    <h2 style="margin-bottom:16px">🚨 Emergency Offline</h2>
+    <div class="disclaimer">Emergency mode: Create tokens offline, share via QR/Bluetooth/NFC simulation</div>
+    <div class="emergency-grid" style="margin-top:16px">
+      <div class="emergency-card" onclick="navigate('offline')"><div class="e-icon">📱</div><div class="e-label">QR Token</div></div>
+      <div class="emergency-card" onclick="simulateBluetooth()"><div class="e-icon">📡</div><div class="e-label">Bluetooth</div></div>
+      <div class="emergency-card" onclick="simulateNFC()"><div class="e-icon">📶</div><div class="e-label">NFC Tap</div></div>
+    </div>
+    <div class="glass" style="padding:20px;margin-top:16px;text-align:center" id="emergency-result">
+      <p style="color:var(--text2)">Select a transfer method above to create an offline payment token</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS (enhanced) ===== -->
+<div class="page" id="page-settings">
+  <div class="section">
+    <h2 style="margin-bottom:16px">⚙️ Settings</h2>
+    <div class="glass" style="padding:20px;text-align:center;margin-bottom:16px">
+      <div id="settings-avatar" style="font-size:3rem;margin-bottom:8px">👤</div>
+      <div id="settings-username" style="font-family:'Space Grotesk';font-size:1.2rem;font-weight:600">User</div>
+      <div id="settings-email" style="font-size:.8rem;color:var(--text2)">email</div>
+    </div>
+    <h4 style="margin-bottom:8px">App Mode</h4>
+    <div class="mode-switcher">
+      <div class="mode-btn active" data-mode="default" onclick="setMode('default')">🌐 Default</div>
+      <div class="mode-btn" data-mode="student" onclick="setMode('student')">🎓 Student</div>
+      <div class="mode-btn" data-mode="business" onclick="setMode('business')">💼 Business</div>
+    </div>
+    <h4 style="margin-top:16px;margin-bottom:8px">Language</h4>
+    <select class="input-field" id="lang-select" onchange="setLanguage(this.value)" style="margin-bottom:16px">
+      <option value="en">🇬🇧 English</option><option value="hi">🇮🇳 हिन्दी</option><option value="es">🇪🇸 Español</option>
+    </select>
+    <div class="tx-list">
+      <div class="tx-item" onclick="navigate('wallet')"><div class="tx-icon credit">👛</div><div class="tx-details"><div class="tx-name">Wallet</div><div class="tx-date">Manage balance & cards</div></div></div>
+      <div class="tx-item" onclick="navigate('budget')"><div class="tx-icon credit">📊</div><div class="tx-details"><div class="tx-name">Budget & Goals</div><div class="tx-date">Track spending limits</div></div></div>
+      <div class="tx-item" onclick="navigate('biometric')"><div class="tx-icon credit">🔐</div><div class="tx-details"><div class="tx-name">Security</div><div class="tx-date">Face unlock & PIN</div></div></div>
+      <div class="tx-item" onclick="navigate('merchant')"><div class="tx-icon credit">🏪</div><div class="tx-details"><div class="tx-name">Merchant Dashboard</div><div class="tx-date">Manage your business</div></div></div>
+      <div class="tx-item" onclick="navigate('admin')"><div class="tx-icon credit">👑</div><div class="tx-details"><div class="tx-name">Admin Panel</div><div class="tx-date">Admin only</div></div></div>
+      <div class="tx-item" onclick="navigate('support')"><div class="tx-icon credit">💬</div><div class="tx-details"><div class="tx-name">Support Chat</div><div class="tx-date">Get help</div></div></div>
+      <div class="tx-item" onclick="handleLogout()"><div class="tx-icon debit">🚪</div><div class="tx-details"><div class="tx-name">Logout</div><div class="tx-date">Sign out of your account</div></div></div>
+    </div>
+    <div class="disclaimer" style="margin:16px 0">⚠️ This is an educational prototype. No real bank accounts or ATM cards are connected. All transactions are simulated safely inside the platform database.</div>
+  </div>
+</div>
+
+</div><!-- end app-container -->
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav hidden" id="bottom-nav">
+  <button class="nav-item" data-page="home"><span class="nav-icon">🏠</span>Home</button>
+  <button class="nav-item" data-page="send"><span class="nav-icon">💸</span>Send</button>
+  <div class="nav-center" data-page="qr">📱</div>
+  <button class="nav-item" data-page="rewards"><span class="nav-icon">🎮</span>Rewards</button>
+  <button class="nav-item" data-page="history"><span class="nav-icon">📜</span>History</button>
+</nav>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
