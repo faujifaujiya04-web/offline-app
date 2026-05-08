@@ -1298,3 +1298,313 @@ a {
 .emergency-card:hover { border-color: var(--orange); box-shadow: 0 0 20px rgba(255,140,0,.2); transform: translateY(-3px); }
 .emergency-card .e-icon { font-size: 2rem; margin-bottom: 6px; }
 .emergency-card .e-label { font-size: .72rem; color: var(--text2); }
+
+/* ═══════════════════════════════════════════════════════════════
+   ███ ADVANCED QR SCANNER MODULE — Holographic UI ███
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Scanner Tab Bar ─────────────────────────────────────── */
+.scanner-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  background: rgba(5,5,26,.9);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--card-border);
+  position: sticky; top: 52px; z-index: 90;
+}
+.scanner-tab {
+  flex: 1; padding: 10px 6px; background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius-full);
+  color: var(--text2); font-size: .72rem; font-weight: 600;
+  font-family: 'Space Grotesk', sans-serif;
+  cursor: pointer; transition: all .3s; text-align: center;
+}
+.scanner-tab.active {
+  background: linear-gradient(135deg, rgba(0,245,255,.12), rgba(180,74,255,.12));
+  border-color: rgba(0,245,255,.3); color: var(--cyan);
+  box-shadow: 0 0 15px rgba(0,245,255,.15);
+}
+.scanner-tab-content { display: none; animation: pageIn .4s ease; }
+.scanner-tab-content.active { display: block; }
+
+/* ── Scanner Viewport ────────────────────────────────────── */
+.scanner-viewport {
+  position: relative; width: 100%; height: 320px;
+  background: #000; border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+}
+.scanner-viewport video {
+  width: 100%; height: 100%; object-fit: cover;
+}
+.scanner-viewport.active { border: 2px solid var(--cyan); box-shadow: var(--glow-cyan); }
+
+/* ── Holographic Overlay ─────────────────────────────────── */
+.scanner-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.scan-region {
+  position: relative; width: 220px; height: 220px;
+}
+.scan-corner {
+  position: absolute; width: 32px; height: 32px;
+  border: 3px solid var(--cyan); filter: drop-shadow(0 0 8px rgba(0,245,255,.7));
+}
+.scan-corner.tl { top: 0; left: 0; border-right: none; border-bottom: none; border-radius: 8px 0 0 0; }
+.scan-corner.tr { top: 0; right: 0; border-left: none; border-bottom: none; border-radius: 0 8px 0 0; }
+.scan-corner.bl { bottom: 0; left: 0; border-right: none; border-top: none; border-radius: 0 0 0 8px; }
+.scan-corner.br { bottom: 0; right: 0; border-left: none; border-top: none; border-radius: 0 0 8px 0; }
+
+/* Corner pulse animation */
+.scanner-viewport.active .scan-corner {
+  animation: cornerPulse 2s ease-in-out infinite;
+}
+@keyframes cornerPulse {
+  0%, 100% { border-color: var(--cyan); filter: drop-shadow(0 0 8px rgba(0,245,255,.7)); }
+  50% { border-color: var(--purple); filter: drop-shadow(0 0 12px rgba(180,74,255,.8)); }
+}
+
+/* Scan line animation */
+.scan-line {
+  position: absolute; top: 0; left: 8px; right: 8px; height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--cyan) 20%, var(--purple) 50%, var(--cyan) 80%, transparent 100%);
+  border-radius: 2px;
+  box-shadow: 0 0 20px rgba(0,245,255,.6), 0 0 40px rgba(0,245,255,.3);
+  opacity: 0;
+}
+.scanner-viewport.active .scan-line {
+  opacity: 1;
+  animation: scanSweep 2.5s ease-in-out infinite;
+}
+@keyframes scanSweep {
+  0% { top: 5px; }
+  50% { top: calc(100% - 8px); }
+  100% { top: 5px; }
+}
+
+/* Scan pulse ring */
+.scan-pulse {
+  position: absolute; top: 50%; left: 50%; width: 60px; height: 60px;
+  transform: translate(-50%,-50%); border: 2px solid var(--cyan);
+  border-radius: 50%; opacity: 0;
+}
+.scanner-viewport.active .scan-pulse {
+  animation: scanPulseRing 2s ease-out infinite;
+}
+@keyframes scanPulseRing {
+  0% { width: 60px; height: 60px; opacity: .6; }
+  100% { width: 220px; height: 220px; opacity: 0; }
+}
+
+.scan-instruction {
+  margin-top: 24px; font-size: .78rem; color: rgba(255,255,255,.7);
+  text-shadow: 0 0 10px rgba(0,245,255,.3);
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+/* ── Scanner Controls ────────────────────────────────────── */
+.scanner-controls {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 16px;
+}
+.scanner-ctrl-btn {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: rgba(255,255,255,.1); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,.2); color: #fff;
+  font-size: 1.2rem; cursor: pointer; transition: all .3s;
+  display: flex; align-items: center; justify-content: center;
+}
+.scanner-ctrl-btn:hover { background: rgba(0,245,255,.2); border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+.scanner-ctrl-btn.active-ctrl { background: rgba(0,245,255,.25); border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+
+/* ── Holographic QR Card ─────────────────────────────────── */
+.qr-holo-card {
+  position: relative; width: 280px; margin: 24px auto;
+  background: linear-gradient(135deg, rgba(0,245,255,.08), rgba(180,74,255,.08), rgba(255,45,149,.06));
+  border: 1px solid rgba(0,245,255,.2); border-radius: 24px;
+  overflow: hidden; padding: 28px 20px;
+  transform-style: preserve-3d; perspective: 800px;
+  transition: transform .5s;
+}
+.qr-holo-card:hover { transform: rotateY(5deg) rotateX(-3deg) scale(1.02); }
+
+.qr-holo-shine {
+  position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+  background: conic-gradient(from 0deg, transparent, rgba(0,245,255,.1), transparent, rgba(180,74,255,.1), transparent, rgba(255,45,149,.08), transparent);
+  animation: holoShine 6s linear infinite; pointer-events: none;
+}
+@keyframes holoShine { to { transform: rotate(360deg); } }
+
+.qr-holo-content { position: relative; z-index: 2; text-align: center; }
+.qr-holo-label {
+  font-family: 'Space Grotesk', sans-serif; font-size: .82rem; font-weight: 700;
+  background: linear-gradient(90deg, var(--cyan), var(--purple), var(--pink));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 16px; letter-spacing: 1.5px; text-transform: uppercase;
+}
+.qr-holo-img {
+  width: 180px; height: 180px; border-radius: 16px;
+  border: 3px solid var(--cyan); box-shadow: 0 0 30px rgba(0,245,255,.3);
+  margin: 0 auto; display: block; background: #fff;
+}
+.qr-holo-name {
+  font-family: 'Space Grotesk', sans-serif; font-size: 1.2rem; font-weight: 700;
+  margin-top: 16px; color: var(--text);
+}
+.qr-holo-sub {
+  font-size: .72rem; color: var(--text2); margin-top: 4px;
+}
+
+/* ── QR Type Selector ────────────────────────────────────── */
+.qr-type-selector {
+  display: flex; gap: 6px;
+}
+.qr-type-btn {
+  flex: 1; padding: 12px 8px; background: var(--glass);
+  border: 1px solid var(--card-border); border-radius: var(--radius-sm);
+  color: var(--text2); font-size: .75rem; font-weight: 600;
+  font-family: 'Space Grotesk', sans-serif;
+  cursor: pointer; transition: all .3s; text-align: center;
+}
+.qr-type-btn.active {
+  border-color: var(--purple); color: var(--purple);
+  background: rgba(180,74,255,.08); box-shadow: var(--glow-purple);
+}
+
+/* ── Payment Confirmation Overlay ────────────────────────── */
+.qr-confirm-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(5,5,26,.85); backdrop-filter: blur(20px);
+  z-index: 1000; display: none; align-items: flex-end; justify-content: center;
+  animation: fadeIn .3s ease;
+}
+.qr-confirm-overlay.show { display: flex; }
+
+.qr-confirm-card {
+  width: 100%; max-width: 480px; border-radius: 28px 28px 0 0;
+  padding: 32px 24px; animation: slideUp .4s ease;
+  background: rgba(10,10,46,.95) !important;
+  border: 1px solid rgba(0,245,255,.15) !important;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.qr-confirm-header { text-align: center; margin-bottom: 24px; }
+.qr-confirm-avatar {
+  width: 72px; height: 72px; border-radius: 50%;
+  background: linear-gradient(135deg, rgba(0,245,255,.15), rgba(180,74,255,.15));
+  border: 2px solid var(--cyan); display: flex; align-items: center;
+  justify-content: center; font-size: 2rem; margin: 0 auto 12px;
+  box-shadow: 0 0 30px rgba(0,245,255,.2);
+}
+.qr-confirm-name {
+  font-family: 'Space Grotesk', sans-serif; font-size: 1.3rem; font-weight: 700;
+}
+.qr-confirm-type { font-size: .78rem; color: var(--text2); margin-top: 4px; }
+.qr-confirm-amount {
+  font-family: 'Space Grotesk', sans-serif; font-size: 2.8rem; font-weight: 700;
+  text-align: center; margin: 16px 0;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  text-shadow: none;
+}
+.qr-confirm-fraud { text-align: center; margin-bottom: 20px; }
+.fraud-badge {
+  display: inline-block; padding: 6px 16px;
+  border-radius: var(--radius-full); font-size: .75rem; font-weight: 600;
+  background: rgba(0,255,136,.1); border: 1px solid rgba(0,255,136,.3); color: var(--green);
+}
+.fraud-badge.warning { background: rgba(255,140,0,.1); border-color: rgba(255,140,0,.3); color: var(--orange); }
+.fraud-badge.danger { background: rgba(255,51,102,.1); border-color: rgba(255,51,102,.3); color: var(--red); }
+
+.qr-confirm-actions { display: flex; gap: 12px; margin-top: 8px; }
+.qr-confirm-security {
+  text-align: center; font-size: .65rem; color: var(--text2);
+  margin-top: 16px; letter-spacing: .5px;
+}
+
+/* ── Payment Result Overlay ──────────────────────────────── */
+.qr-result-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(5,5,26,.95); backdrop-filter: blur(24px);
+  z-index: 1001; display: none; align-items: center; justify-content: center;
+  flex-direction: column;
+}
+.qr-result-overlay.show { display: flex; }
+
+.qr-result-card { text-align: center; padding: 40px 24px; animation: scaleIn .5s cubic-bezier(.175,.885,.32,1.275); }
+@keyframes scaleIn { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.qr-result-icon {
+  width: 100px; height: 100px; border-radius: 50%; margin: 0 auto 24px;
+  display: flex; align-items: center; justify-content: center; font-size: 3rem;
+  background: linear-gradient(135deg, rgba(0,255,136,.15), rgba(0,255,136,.05));
+  border: 3px solid var(--green);
+  box-shadow: 0 0 40px rgba(0,255,136,.3), 0 0 80px rgba(0,255,136,.1);
+  animation: successPulse 2s ease-in-out infinite;
+}
+.qr-result-icon.error {
+  background: linear-gradient(135deg, rgba(255,51,102,.15), rgba(255,51,102,.05));
+  border-color: var(--red);
+  box-shadow: 0 0 40px rgba(255,51,102,.3), 0 0 80px rgba(255,51,102,.1);
+}
+@keyframes successPulse {
+  0%, 100% { box-shadow: 0 0 40px rgba(0,255,136,.3); }
+  50% { box-shadow: 0 0 60px rgba(0,255,136,.5), 0 0 100px rgba(0,255,136,.2); }
+}
+
+.qr-result-title {
+  font-family: 'Space Grotesk', sans-serif; font-size: 1.5rem; font-weight: 700;
+  margin-bottom: 8px;
+}
+.qr-result-amount {
+  font-family: 'Space Grotesk', sans-serif; font-size: 2.4rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--green), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin: 12px 0;
+}
+.qr-result-details { font-size: .85rem; color: var(--text2); }
+.qr-result-ref { font-size: .72rem; color: var(--text2); margin-top: 12px; font-family: 'Space Grotesk', sans-serif; letter-spacing: .5px; }
+
+/* ── Confetti ────────────────────────────────────────────── */
+.confetti-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.confetti-piece {
+  position: absolute; width: 10px; height: 10px; top: -10px;
+  border-radius: 2px; animation: confettiFall 3s ease-in forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+/* ── Scan Detected Flash ─────────────────────────────────── */
+.scan-detected-flash {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,245,255,.15); animation: flashIn .3s ease-out forwards;
+  pointer-events: none; z-index: 50;
+}
+@keyframes flashIn { from { opacity: 1; } to { opacity: 0; } }
+
+/* ── Status badges for scan history ──────────────────────── */
+.scan-status {
+  display: inline-block; padding: 3px 10px; border-radius: var(--radius-full);
+  font-size: .65rem; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+}
+.scan-status.success { background: rgba(0,255,136,.12); color: var(--green); border: 1px solid rgba(0,255,136,.25); }
+.scan-status.failed { background: rgba(255,51,102,.12); color: var(--red); border: 1px solid rgba(255,51,102,.25); }
+.scan-status.fraud_blocked { background: rgba(255,140,0,.12); color: var(--orange); border: 1px solid rgba(255,140,0,.25); }
+
+/* ── Scanner type icons ──────────────────────────────────── */
+.scan-type-icon {
+  width: 42px; height: 42px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; flex-shrink: 0;
+}
+.scan-type-icon.pay { background: rgba(0,245,255,.1); color: var(--cyan); }
+.scan-type-icon.merchant { background: rgba(180,74,255,.1); color: var(--purple); }
+.scan-type-icon.offline { background: rgba(255,140,0,.1); color: var(--orange); }
+.scan-type-icon.multi { background: rgba(255,45,149,.1); color: var(--pink); }
+

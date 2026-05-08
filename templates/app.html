@@ -116,17 +116,154 @@
   </div>
 </div>
 
-<!-- ===== QR ===== -->
+<!-- ===== QR SCANNER (Advanced Module) ===== -->
 <div class="page" id="page-qr">
-  <div class="section">
-    <h2 style="margin-bottom:20px">📱 QR Payments</h2>
-    <div class="glass" style="padding:24px;text-align:center">
-      <div style="font-size:3rem;margin-bottom:16px">📷</div>
-      <p style="color:var(--text2);margin-bottom:16px">Scan or Show QR for instant payments</p>
-      <button class="btn btn-primary" onclick="navigate('receive')" style="margin:8px">Show My QR</button>
-      <p style="margin-top:16px;font-size:.75rem;color:var(--text2)">Camera QR scanning requires HTTPS</p>
+  <!-- Scanner Tab Bar -->
+  <div class="scanner-tabs">
+    <button class="scanner-tab active" data-tab="scan" onclick="switchScannerTab('scan')">📷 Scan</button>
+    <button class="scanner-tab" data-tab="myqr" onclick="switchScannerTab('myqr')">💎 My QR</button>
+    <button class="scanner-tab" data-tab="generate" onclick="switchScannerTab('generate')">⚡ Generate</button>
+    <button class="scanner-tab" data-tab="scanhistory" onclick="switchScannerTab('scanhistory')">📜 History</button>
+  </div>
+
+  <!-- TAB: Scan QR -->
+  <div class="scanner-tab-content active" id="tab-scan">
+    <div class="scanner-viewport" id="scanner-viewport">
+      <!-- Camera feed -->
+      <video id="scanner-video" autoplay playsinline muted></video>
+      <canvas id="scanner-canvas" style="display:none"></canvas>
+
+      <!-- Holographic overlay -->
+      <div class="scanner-overlay">
+        <div class="scan-region">
+          <div class="scan-corner tl"></div>
+          <div class="scan-corner tr"></div>
+          <div class="scan-corner bl"></div>
+          <div class="scan-corner br"></div>
+          <div class="scan-line"></div>
+          <div class="scan-pulse"></div>
+        </div>
+        <p class="scan-instruction" id="scan-instruction">Position QR code inside the frame</p>
+      </div>
+
+      <!-- Scanner Controls -->
+      <div class="scanner-controls">
+        <button class="scanner-ctrl-btn" id="flash-btn" onclick="toggleFlashlight()" title="Flashlight">🔦</button>
+        <button class="scanner-ctrl-btn" id="focus-btn" title="Auto Focus">🎯</button>
+        <button class="scanner-ctrl-btn" id="flip-btn" onclick="switchCamera()" title="Flip Camera">🔄</button>
+      </div>
+    </div>
+
+    <!-- Start/Stop Scanner -->
+    <div class="section" style="text-align:center;margin-top:16px">
+      <button class="btn btn-primary btn-full" id="scanner-toggle-btn" onclick="toggleScanner()">
+        📷 Start Scanner
+      </button>
+      <p style="font-size:.72rem;color:var(--text2);margin-top:10px">Or enter QR data manually:</p>
+      <div class="glass" style="padding:16px;margin-top:10px">
+        <div class="input-group" style="margin-bottom:10px">
+          <input class="input-field" id="manual-qr-input" placeholder="Paste QR code data here...">
+        </div>
+        <button class="btn btn-secondary btn-full" onclick="processManualQR()">Process QR Data</button>
+      </div>
     </div>
   </div>
+
+  <!-- TAB: My QR -->
+  <div class="scanner-tab-content" id="tab-myqr">
+    <div class="section" style="text-align:center">
+      <div class="qr-holo-card" id="my-qr-card">
+        <div class="qr-holo-shine"></div>
+        <div class="qr-holo-content">
+          <div class="qr-holo-label">💎 SecurePay</div>
+          <img id="myqr-image" class="qr-holo-img" alt="My QR">
+          <div class="qr-holo-name" id="myqr-username">Loading...</div>
+          <div class="qr-holo-sub">Scan to pay me</div>
+        </div>
+      </div>
+      <div class="glass" style="padding:16px;margin-top:16px">
+        <p style="font-size:.82rem;color:var(--text2);margin-bottom:12px">Generate QR with amount</p>
+        <div class="input-group" style="margin-bottom:10px">
+          <input class="input-field" id="myqr-amount" type="number" placeholder="Enter amount (₹)">
+        </div>
+        <button class="btn btn-primary btn-full" onclick="generateMyAmountQR()">Generate Amount QR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: Generate -->
+  <div class="scanner-tab-content" id="tab-generate">
+    <div class="section">
+      <h3 style="margin-bottom:16px">⚡ Generate QR Code</h3>
+
+      <!-- QR Type Selector -->
+      <div class="qr-type-selector">
+        <button class="qr-type-btn active" data-type="dynamic" onclick="selectQRType('dynamic')">💫 Dynamic</button>
+        <button class="qr-type-btn" data-type="merchant" onclick="selectQRType('merchant')">🏪 Merchant</button>
+        <button class="qr-type-btn" data-type="offline" onclick="selectQRType('offline')">📡 Offline</button>
+      </div>
+
+      <div class="glass" style="padding:20px;margin-top:16px">
+        <div class="input-group"><label>Amount (₹)</label><input class="input-field" id="gen-amount" type="number" placeholder="500"></div>
+        <div class="input-group"><label>Description</label><input class="input-field" id="gen-desc" placeholder="Payment for..."></div>
+        <button class="btn btn-primary btn-full" id="gen-qr-btn" onclick="generateAdvancedQR()">⚡ Generate QR</button>
+      </div>
+
+      <!-- Generated QR Result -->
+      <div id="gen-qr-result" style="display:none;margin-top:16px">
+        <div class="qr-holo-card" style="margin:0 auto">
+          <div class="qr-holo-shine"></div>
+          <div class="qr-holo-content">
+            <div class="qr-holo-label" id="gen-qr-label">⚡ Dynamic QR</div>
+            <img id="gen-qr-image" class="qr-holo-img" alt="Generated QR">
+            <div class="qr-holo-name" id="gen-qr-amount">₹0</div>
+            <div class="qr-holo-sub" id="gen-qr-expiry">Expires in 15 minutes</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: Scan History -->
+  <div class="scanner-tab-content" id="tab-scanhistory">
+    <div class="section">
+      <h3 style="margin-bottom:16px">📜 Scan History</h3>
+      <div class="tx-list" id="scan-history-list"><div class="loader"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== QR PAYMENT CONFIRMATION OVERLAY ===== -->
+<div class="qr-confirm-overlay" id="qr-confirm-overlay">
+  <div class="qr-confirm-card glass">
+    <div class="qr-confirm-header">
+      <div class="qr-confirm-avatar" id="qr-confirm-avatar">👤</div>
+      <div class="qr-confirm-name" id="qr-confirm-name">Username</div>
+      <div class="qr-confirm-type" id="qr-confirm-type">QR Payment</div>
+    </div>
+    <div class="qr-confirm-amount" id="qr-confirm-amount">₹0</div>
+    <div class="qr-confirm-fraud" id="qr-confirm-fraud" style="display:none">
+      <span class="fraud-badge" id="fraud-badge">⚠️ Risk: Low</span>
+    </div>
+    <div class="qr-confirm-actions">
+      <button class="btn btn-danger" onclick="cancelScanPayment()" style="flex:1">✕ Cancel</button>
+      <button class="btn btn-success" onclick="confirmScanPayment()" style="flex:1" id="qr-pay-btn">✓ Pay Now</button>
+    </div>
+    <div class="qr-confirm-security">🔐 Secured with HMAC-SHA256 encryption</div>
+  </div>
+</div>
+
+<!-- ===== QR PAYMENT RESULT OVERLAY ===== -->
+<div class="qr-result-overlay" id="qr-result-overlay">
+  <div class="qr-result-card">
+    <div class="qr-result-icon" id="qr-result-icon">✓</div>
+    <div class="qr-result-title" id="qr-result-title">Payment Successful!</div>
+    <div class="qr-result-amount" id="qr-result-amount">₹0</div>
+    <div class="qr-result-details" id="qr-result-details"></div>
+    <div class="qr-result-ref" id="qr-result-ref">Ref: ---</div>
+    <button class="btn btn-primary" onclick="closePaymentResult()" style="margin-top:24px;padding:14px 40px">Done</button>
+  </div>
+  <div class="confetti-container" id="confetti-container"></div>
 </div>
 
 <!-- ===== WALLET ===== -->
