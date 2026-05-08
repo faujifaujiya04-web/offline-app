@@ -472,10 +472,10 @@ def verify_qr(qr_data: str, db: Session = Depends(get_db)):
 # ── Internal helper ───────────────────────────────────────────
 
 def _log_scan(
-    db: Session, scanner_id: int, scanned_user_id: int | None,
-    merchant_id: int | None, amount: float, scan_type: str,
-    qr_data: str, status: str, fraud_score: float,
-    is_offline: bool, reference_id: str | None = None,
+    db: Session, scanner_id: int, scanned_user_id=None,
+    merchant_id=None, amount: float = 0, scan_type: str = "",
+    qr_data: str = "", status: str = "success", fraud_score: float = 0,
+    is_offline: bool = False, reference_id=None,
 ):
     """Record a QR scan event in the database."""
     log = QRScanLog(

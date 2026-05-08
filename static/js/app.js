@@ -129,8 +129,438 @@ window.generateAmountQR=async()=>{
   if(r?.qr_image){document.getElementById('my-qr-img').src=r.qr_image;toast(`QR for ${fmt(amt)} generated`,'success')}
 };
 
-// ===== QR =====
-window.load_qr=()=>{};
+// ===== ADVANCED QR SCANNER MODULE =====
+let scannerStream=null,scannerRunning=false,scanAnimFrame=null;
+let facingMode='environment',flashOn=false,pendingScanData=null;
+let selectedQRType='dynamic';
+
+// Load jsQR fallback for browsers without BarcodeDetector
+(function(){
+  if(!('BarcodeDetector' in window)){
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+    document.head.appendChild(s);
+  }
+})();
+
+window.load_qr=async()=>{
+  switchScannerTab('scan');
+  loadMyQR();
+};
+
+// ── Tab Switching ──
+window.switchScannerTab=(tab)=>{
+  document.querySelectorAll('.scanner-tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+  document.querySelectorAll('.scanner-tab-content').forEach(c=>c.classList.remove('active'));
+  const el=document.getElementById('tab-'+tab);
+  if(el)el.classList.add('active');
+  if(tab==='myqr')loadMyQR();
+  if(tab==='scanhistory')loadScanHistory();
+  if(tab!=='scan'&&scannerRunning)stopScanner();
+};
+
+// ── Camera Scanner ──
+window.toggleScanner=()=>{
+  if(scannerRunning)stopScanner(); else startScanner();
+};
+
+async function startScanner(){
+  const video=document.getElementById('scanner-video');
+  const viewport=document.getElementById('scanner-viewport');
+  const btn=document.getElementById('scanner-toggle-btn');
+  try{
+    scannerStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode,width:{ideal:1280},height:{ideal:720}}
+    });
+    video.srcObject=scannerStream;
+    await video.play();
+    scannerRunning=true;
+    viewport.classList.add('active');
+    btn.textContent='⏹ Stop Scanner';
+    btn.classList.remove('btn-primary');
+    btn.classList.add('btn-danger');
+    document.getElementById('scan-instruction').textContent='Scanning... position QR code inside the frame';
+    scanLoop();
+    toast('Scanner active — point at a QR code','info');
+  }catch(e){
+    console.error('Camera error:',e);
+    toast('Camera access denied or not available','error');
+    document.getElementById('scan-instruction').textContent='Camera not available — use manual input below';
+  }
+}
+
+function stopScanner(){
+  scannerRunning=false;
+  if(scanAnimFrame)cancelAnimationFrame(scanAnimFrame);
+  if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}
+  const video=document.getElementById('scanner-video');
+  const viewport=document.getElementById('scanner-viewport');
+  const btn=document.getElementById('scanner-toggle-btn');
+  video.srcObject=null;
+  viewport.classList.remove('active');
+  btn.textContent='📷 Start Scanner';
+  btn.classList.remove('btn-danger');
+  btn.classList.add('btn-primary');
+  document.getElementById('scan-instruction').textContent='Position QR code inside the frame';
+}
+
+async function scanLoop(){
+  if(!scannerRunning)return;
+  const video=document.getElementById('scanner-video');
+  const canvas=document.getElementById('scanner-canvas');
+  if(video.readyState===video.HAVE_ENOUGH_DATA){
+    canvas.width=video.videoWidth;
+    canvas.height=video.videoHeight;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+    let result=null;
+    // Try native BarcodeDetector first
+    if('BarcodeDetector' in window){
+      try{
+        const detector=new BarcodeDetector({formats:['qr_code']});
+        const codes=await detector.detect(canvas);
+        if(codes.length>0)result=codes[0].rawValue;
+      }catch(_){}
+    }
+    // Fallback to jsQR
+    if(!result&&typeof jsQR==='function'){
+      const imgData=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const code=jsQR(imgData.data,imgData.width,imgData.height,{inversionAttempts:'dontInvert'});
+      if(code)result=code.data;
+    }
+
+    if(result){
+      onQRDetected(result);
+      return; // Stop scanning after detection
+    }
+  }
+  scanAnimFrame=requestAnimationFrame(scanLoop);
+}
+
+function onQRDetected(data){
+  stopScanner();
+  // Visual flash feedback
+  const viewport=document.getElementById('scanner-viewport');
+  const flash=document.createElement('div');
+  flash.className='scan-detected-flash';
+  viewport.appendChild(flash);
+  setTimeout(()=>flash.remove(),400);
+
+  // Sound & vibration
+  playSuccessBeep();
+  triggerHaptic();
+
+  toast('QR code detected! 📱','success');
+  processScanResult(data);
+}
+
+// ── Manual QR Input ──
+window.processManualQR=()=>{
+  const data=document.getElementById('manual-qr-input').value.trim();
+  if(!data){toast('Paste QR data first','error');return}
+  playSuccessBeep();
+  processScanResult(data);
+};
+
+// ── Process Scan Result → Show Confirmation ──
+async function processScanResult(rawData){
+  // Try to verify the QR through the API
+  const verifyRes=await api.post('/qr/verify',null);
+  // Use direct fetch for query param style
+  let parsed=null;
+  try{
+    // Try base64 decode (our encrypted format)
+    const decoded=atob(rawData.replace(/-/g,'+').replace(/_/g,'/'));
+    const envelope=JSON.parse(decoded);
+    parsed=envelope.payload||envelope;
+  }catch(_){
+    try{parsed=JSON.parse(rawData)}catch(__){
+      toast('Could not parse QR code data','error');return;
+    }
+  }
+
+  if(!parsed||!parsed.user_id){
+    toast('Invalid QR code — no payment data found','error');return;
+  }
+
+  // If offline, validate locally
+  if(!navigator.onLine){
+    showOfflineConfirmation(parsed,rawData);
+    return;
+  }
+
+  // Show payment confirmation overlay
+  pendingScanData={parsed,rawData,amount:parsed.amount||null};
+  const overlay=document.getElementById('qr-confirm-overlay');
+  document.getElementById('qr-confirm-avatar').textContent=parsed.avatar||'👤';
+  document.getElementById('qr-confirm-name').textContent=parsed.username||`User #${parsed.user_id}`;
+  document.getElementById('qr-confirm-type').textContent=
+    parsed.type==='merchant'?`🏪 ${parsed.business_name||'Merchant Payment'}`:
+    parsed.type==='offline'?'📡 Offline QR Payment':'💸 QR Payment';
+
+  if(parsed.amount){
+    document.getElementById('qr-confirm-amount').textContent=fmt(parsed.amount);
+  }else{
+    // Need amount input
+    document.getElementById('qr-confirm-amount').innerHTML=
+      '<input class="input-field" id="scan-pay-amount" type="number" placeholder="Enter amount" style="text-align:center;font-size:1.5rem;max-width:200px;margin:0 auto">';
+  }
+  overlay.classList.add('show');
+}
+
+function showOfflineConfirmation(parsed,rawData){
+  pendingScanData={parsed,rawData,amount:parsed.amount,isOffline:true};
+  const overlay=document.getElementById('qr-confirm-overlay');
+  document.getElementById('qr-confirm-avatar').textContent='📡';
+  document.getElementById('qr-confirm-name').textContent=parsed.username||'Offline Payment';
+  document.getElementById('qr-confirm-type').textContent='📡 Offline Mode — Will sync when online';
+  if(parsed.amount){
+    document.getElementById('qr-confirm-amount').textContent=fmt(parsed.amount);
+  }
+  overlay.classList.add('show');
+}
+
+window.cancelScanPayment=()=>{
+  document.getElementById('qr-confirm-overlay').classList.remove('show');
+  pendingScanData=null;
+};
+
+window.confirmScanPayment=async()=>{
+  if(!pendingScanData)return;
+  const btn=document.getElementById('qr-pay-btn');
+  btn.textContent='Processing...';btn.disabled=true;
+
+  let amount=pendingScanData.amount;
+  const amtInput=document.getElementById('scan-pay-amount');
+  if(!amount&&amtInput)amount=parseFloat(amtInput.value);
+  if(!amount||amount<=0){toast('Enter a valid amount','error');btn.textContent='✓ Pay Now';btn.disabled=false;return}
+
+  // Close confirmation
+  document.getElementById('qr-confirm-overlay').classList.remove('show');
+
+  if(pendingScanData.isOffline||!navigator.onLine){
+    // Queue for offline sync
+    queueOfflinePayment(pendingScanData.rawData,amount);
+    showPaymentResult(true,amount,'Offline Queued','OFFLINE-'+Date.now(),pendingScanData.parsed.username);
+    btn.textContent='✓ Pay Now';btn.disabled=false;
+    pendingScanData=null;
+    return;
+  }
+
+  // Call scan-pay API
+  const res=await api.post('/qr/scan-pay',{
+    qr_data:pendingScanData.rawData,
+    amount:amount,
+    is_offline:false,
+  });
+
+  btn.textContent='✓ Pay Now';btn.disabled=false;
+
+  if(res?.status==='success'){
+    showPaymentResult(true,res.amount,res.receiver,res.reference_id);
+  }else if(res?.status==='fraud_blocked'){
+    showPaymentResult(false,amount,'Fraud Detected','BLOCKED','⚠️ AI flagged this transaction');
+  }else{
+    showPaymentResult(false,amount,'Failed',null,res?.detail||'Payment failed');
+  }
+  pendingScanData=null;
+};
+
+// ── Payment Result Screen ──
+function showPaymentResult(success,amount,receiver,refId,extra){
+  const overlay=document.getElementById('qr-result-overlay');
+  const icon=document.getElementById('qr-result-icon');
+  const title=document.getElementById('qr-result-title');
+  const amtEl=document.getElementById('qr-result-amount');
+  const details=document.getElementById('qr-result-details');
+  const ref=document.getElementById('qr-result-ref');
+
+  if(success){
+    icon.textContent='✓';icon.className='qr-result-icon';
+    title.textContent='Payment Successful! 🎉';
+    amtEl.style.background='linear-gradient(135deg, var(--green), var(--cyan))';
+    playSuccessBeep();triggerHaptic([100,50,100]);
+    spawnConfetti();
+  }else{
+    icon.textContent='✕';icon.className='qr-result-icon error';
+    title.textContent='Payment Failed';
+    amtEl.style.background='linear-gradient(135deg, var(--red), var(--pink))';
+  }
+  // Reapply background-clip for gradient text
+  amtEl.style.webkitBackgroundClip='text';
+  amtEl.style.webkitTextFillColor='transparent';
+  amtEl.style.backgroundClip='text';
+
+  amtEl.textContent=fmt(amount);
+  details.textContent=extra?`${receiver} — ${extra}`:`Paid to ${receiver}`;
+  ref.textContent=refId?`Ref: ${refId}`:'';
+  overlay.classList.add('show');
+}
+
+window.closePaymentResult=()=>{
+  document.getElementById('qr-result-overlay').classList.remove('show');
+  document.getElementById('confetti-container').innerHTML='';
+  navigate('home');
+};
+
+// ── Confetti ──
+function spawnConfetti(){
+  const container=document.getElementById('confetti-container');
+  container.innerHTML='';
+  const colors=['#00f5ff','#b44aff','#ff2d95','#00ff88','#ffd700','#ff8c00'];
+  for(let i=0;i<50;i++){
+    const piece=document.createElement('div');
+    piece.className='confetti-piece';
+    piece.style.left=Math.random()*100+'%';
+    piece.style.background=colors[Math.floor(Math.random()*colors.length)];
+    piece.style.animationDelay=Math.random()*2+'s';
+    piece.style.animationDuration=(2+Math.random()*2)+'s';
+    piece.style.width=(6+Math.random()*8)+'px';
+    piece.style.height=(6+Math.random()*8)+'px';
+    piece.style.borderRadius=Math.random()>0.5?'50%':'2px';
+    container.appendChild(piece);
+  }
+}
+
+// ── Sound & Vibration ──
+function playSuccessBeep(){
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const osc=ctx.createOscillator();const gain=ctx.createGain();
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.frequency.setValueAtTime(880,ctx.currentTime);
+    osc.frequency.setValueAtTime(1100,ctx.currentTime+0.1);
+    gain.gain.setValueAtTime(0.3,ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.3);
+    osc.start();osc.stop(ctx.currentTime+0.3);
+  }catch(_){}
+}
+function triggerHaptic(pattern){
+  try{if(navigator.vibrate)navigator.vibrate(pattern||[80])}catch(_){}
+}
+
+// ── Camera Controls ──
+window.toggleFlashlight=async()=>{
+  if(!scannerStream)return;
+  const track=scannerStream.getVideoTracks()[0];
+  if(!track)return;
+  try{
+    flashOn=!flashOn;
+    await track.applyConstraints({advanced:[{torch:flashOn}]});
+    document.getElementById('flash-btn').classList.toggle('active-ctrl',flashOn);
+    toast(flashOn?'Flashlight ON 🔦':'Flashlight OFF','info');
+  }catch(_){toast('Flashlight not supported','error')}
+};
+
+window.switchCamera=()=>{
+  facingMode=facingMode==='environment'?'user':'environment';
+  if(scannerRunning){stopScanner();setTimeout(startScanner,300)}
+};
+
+// ── My QR Tab ──
+async function loadMyQR(){
+  const r=await api.get('/qr/generate');
+  if(r?.qr_image){
+    document.getElementById('myqr-image').src=r.qr_image;
+    if(currentUser)document.getElementById('myqr-username').textContent=currentUser.username;
+  }
+}
+window.generateMyAmountQR=async()=>{
+  const amt=parseFloat(document.getElementById('myqr-amount').value);
+  if(!amt){toast('Enter amount','error');return}
+  const r=await api.get('/qr/generate-amount?amount='+amt);
+  if(r?.qr_image){
+    document.getElementById('myqr-image').src=r.qr_image;
+    toast(`QR for ${fmt(amt)} generated ✅`,'success');
+  }
+};
+
+// ── Generate Tab ──
+window.selectQRType=(type)=>{
+  selectedQRType=type;
+  document.querySelectorAll('.qr-type-btn').forEach(b=>b.classList.toggle('active',b.dataset.type===type));
+  const labels={dynamic:'⚡ Dynamic QR',merchant:'🏪 Merchant QR',offline:'📡 Offline QR'};
+  document.getElementById('gen-qr-btn').textContent=labels[type]||'Generate QR';
+};
+
+window.generateAdvancedQR=async()=>{
+  const amt=parseFloat(document.getElementById('gen-amount').value);
+  const desc=document.getElementById('gen-desc').value;
+  if(!amt){toast('Enter amount','error');return}
+
+  let endpoint,label,expiry;
+  if(selectedQRType==='merchant'){
+    endpoint='/qr/generate-merchant';label='🏪 Merchant QR';expiry='Valid until regenerated';
+  }else if(selectedQRType==='offline'){
+    endpoint='/qr/generate-offline-qr';label='📡 Offline QR';expiry='Expires in 24 hours';
+  }else{
+    endpoint='/qr/generate-dynamic';label='⚡ Dynamic QR';expiry='Expires in 15 minutes';
+  }
+
+  const r=await api.post(endpoint,{amount:amt,description:desc});
+  if(r?.qr_image){
+    document.getElementById('gen-qr-result').style.display='block';
+    document.getElementById('gen-qr-image').src=r.qr_image;
+    document.getElementById('gen-qr-label').textContent=label;
+    document.getElementById('gen-qr-amount').textContent=fmt(amt);
+    document.getElementById('gen-qr-expiry').textContent=expiry;
+    toast('QR generated! ✅','success');
+    if(r.new_balance!=null){
+      toast(`Balance: ${fmt(r.new_balance)}`,'info');
+    }
+  }else{
+    toast(r?.detail||'Failed to generate QR','error');
+  }
+};
+
+// ── Scan History Tab ──
+async function loadScanHistory(){
+  const r=await api.get('/qr/scan-history?limit=30');
+  const el=document.getElementById('scan-history-list');if(!el)return;
+  if(!r?.scans?.length){
+    el.innerHTML='<p style="text-align:center;color:var(--text2);padding:24px">No scan history yet. Start scanning QR codes!</p>';
+    return;
+  }
+  const typeIcons={pay:'📱',merchant:'🏪',offline:'📡',multi:'👥',receive:'📥'};
+  el.innerHTML=r.scans.map(s=>`
+    <div class="tx-item">
+      <div class="scan-type-icon ${s.scan_type}">${typeIcons[s.scan_type]||'📱'}</div>
+      <div class="tx-details">
+        <div class="tx-name">${s.scan_type.toUpperCase()} — ${fmt(s.amount)}</div>
+        <div class="tx-date">${new Date(s.created_at).toLocaleString()} · <span class="scan-status ${s.status}">${s.status}</span></div>
+      </div>
+      <div class="tx-amount ${s.status==='success'?'debit':''}">
+        ${s.status==='success'?'−':''}${fmt(s.amount)}
+      </div>
+    </div>`).join('');
+}
+
+// ── Offline Queue & Sync ──
+function queueOfflinePayment(qrData,amount){
+  const queue=JSON.parse(localStorage.getItem('offlinePaymentQueue')||'[]');
+  queue.push({qr_data:qrData,amount,timestamp:Date.now()});
+  localStorage.setItem('offlinePaymentQueue',JSON.stringify(queue));
+  toast('Payment queued — will sync when online 📡','info');
+}
+
+async function syncOfflinePayments(){
+  const queue=JSON.parse(localStorage.getItem('offlinePaymentQueue')||'[]');
+  if(queue.length===0)return;
+  toast(`Syncing ${queue.length} offline payment(s)...`,'info');
+  const remaining=[];
+  for(const pmt of queue){
+    const r=await api.post('/qr/scan-pay',{qr_data:pmt.qr_data,amount:pmt.amount,is_offline:true});
+    if(!r||r.status==='failed')remaining.push(pmt);
+  }
+  localStorage.setItem('offlinePaymentQueue',JSON.stringify(remaining));
+  if(remaining.length===0)toast('All offline payments synced! ✅','success');
+  else toast(`${remaining.length} payment(s) failed to sync`,'error');
+}
+
+// Auto-sync when coming back online
+window.addEventListener('online',()=>{setTimeout(syncOfflinePayments,2000)});
+
 
 // ===== WALLET =====
 window.load_wallet=async()=>{

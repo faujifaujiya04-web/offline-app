@@ -7,6 +7,7 @@ import hashlib
 import json
 import base64
 import uuid
+from typing import Optional
 from datetime import datetime, timedelta
 from app.config import SECRET_KEY
 
@@ -37,7 +38,7 @@ def encrypt_qr_payload(data: dict) -> str:
     return base64.urlsafe_b64encode(json.dumps(envelope).encode()).decode()
 
 
-def decrypt_qr_payload(encoded: str) -> dict | None:
+def decrypt_qr_payload(encoded: str) -> Optional[dict]:
     """
     Decode a base64-encoded QR payload, verify the HMAC signature,
     and return the payload dict. Returns None if invalid.
